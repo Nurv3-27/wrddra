@@ -1,0 +1,6 @@
+{
+  "name": "Q-Pulse",
+  "description": "Global news translator with a preview of Qiskit QAOA feed diversification across international outlets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
