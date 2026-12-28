@@ -16,6 +16,7 @@ const LANGUAGE_CODE_MAP: Record<TargetLanguage, string> = {
   Arabic: 'AR',
   French: 'FR',
   Japanese: 'JA',
+  German: 'DE',
 };
 
 export function getTargetLanguageCode(language: TargetLanguage): string {
@@ -47,6 +48,8 @@ export function resolveArticleTranslation(
     return {
       headline: exact.headline,
       summary: exact.summary,
+      body: exact.body,
+      takeaways: exact.takeaways ?? article.takeaways,
       isFallback: false,
       direction: language === 'Arabic' ? 'rtl' : 'ltr',
     };
@@ -55,6 +58,8 @@ export function resolveArticleTranslation(
   return {
     headline: `[${language} preview] ${article.translations.English.headline}`,
     summary: article.translations.English.summary,
+    body: article.translations.English.body,
+    takeaways: article.takeaways,
     isFallback: true,
     fallbackLabel: `${language} translation queued — showing English draft`,
     direction: 'ltr',

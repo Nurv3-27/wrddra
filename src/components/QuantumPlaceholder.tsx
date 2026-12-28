@@ -44,10 +44,10 @@ export function QuantumPlaceholder({ onReturnToFeed }: QuantumPlaceholderProps) 
         </h1>
 
         <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-[#5B6168] dark:text-[#A3AAB5]">
-          This architectural view will connect to the Python FastAPI and Qiskit
-          QAOA backend service to run real-time feed diversification, rendering
-          the QUBO diversity matrix, circuit diagram, and Quantum vs. Classical
-          benchmarks on live wire batches.
+          This architectural view will connect wrddra to the Python FastAPI and
+          Qiskit QAOA backend service to run real-time feed diversification,
+          rendering the QUBO diversity matrix, circuit diagram, and Quantum vs.
+          Classical benchmarks on live wire batches.
         </p>
 
         <div className="mt-8 divide-y divide-[#E6E4DF] border-y border-[#E6E4DF] dark:divide-[#232832] dark:border-[#232832]">

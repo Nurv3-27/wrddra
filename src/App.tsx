@@ -3,62 +3,45 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowUp, X } from 'lucide-react';
 import { ArticleCard } from './components/ArticleCard';
-import { ArticleReader } from './components/ArticleReader';
+import { ArticleDrawer } from './components/ArticleDrawer';
 import { ControlBar } from './components/ControlBar';
+import { LanguagesView } from './components/LanguagesView';
 import { Navbar } from './components/Navbar';
 import { QuantumPlaceholder } from './components/QuantumPlaceholder';
+import { SettingsView } from './components/SettingsView';
+import { useSettings } from './context/SettingsContext';
 import { getArticles } from './data/mockArticles';
-import type {
-  Article,
-  CountryChannel,
-  FeedMode,
-  NavTab,
-  TargetLanguage,
-  ThemeMode,
-} from './types/news';
+import type { Article, CountryChannel, FeedMode, NavTab } from './types/news';
 import { getDiversitySummary, selectFeedArticles } from './utils/feed';
 
-const THEME_STORAGE_KEY = 'wrddra-theme';
-
-function readInitialTheme(): ThemeMode {
-  if (typeof window === 'undefined') return 'light';
-  try {
-    return window.localStorage.getItem(THEME_STORAGE_KEY) === 'dark'
-      ? 'dark'
-      : 'light';
-  } catch {
-    return 'light';
-  }
-}
-
 export default function App() {
+  const {
+    preferences,
+    toggleTheme,
+    setTargetLanguage,
+    toggleDualLanguage,
+  } = useSettings();
+
+  const {
+    theme,
+    targetLanguage,
+    pinnedLanguages,
+    dualLanguage,
+    fontSize,
+    feedDensity,
+    defaultFeedMode,
+  } = preferences;
+
   const [activeTab, setActiveTab] = useState<NavTab>('feed');
-  const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
   const [selectedCountry, setSelectedCountry] = useState<CountryChannel>('ALL');
-  const [targetLanguage, setTargetLanguage] = useState<TargetLanguage>('English');
-  const [dualLanguage, setDualLanguage] = useState<boolean>(false);
-  const [feedMode, setFeedMode] = useState<FeedMode>('standard');
+  const [feedMode, setFeedMode] = useState<FeedMode>(() => defaultFeedMode);
   const [statusDismissed, setStatusDismissed] = useState<boolean>(false);
   const [readingArticle, setReadingArticle] = useState<Article | null>(null);
 
   const allArticles = useMemo(() => getArticles(), []);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
-    } catch {
-      // Ignore storage errors in restricted contexts
-    }
-  }, [theme]);
 
   const handleFeedModeChange = (mode: FeedMode) => {
     setFeedMode(mode);
@@ -91,6 +74,8 @@ export default function App() {
   );
 
   const feedAnimationKey = `${selectedCountry}-${targetLanguage}-${feedMode}`;
+  const gridGapClass =
+    feedDensity === 'compact' ? 'gap-3 md:gap-3.5' : 'gap-4 md:gap-5';
 
   return (
     <div
@@ -101,23 +86,23 @@ export default function App() {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         theme={theme}
-        onToggleTheme={() =>
-          setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))
-        }
+        onToggleTheme={toggleTheme}
         activeChannelCount={activeChannelCount}
         feedMode={feedMode}
       />
 
       <main className="flex-1">
-        {activeTab === 'feed' ? (
+        {activeTab === 'feed' && (
           <>
             <ControlBar
               selectedCountry={selectedCountry}
               onCountryChange={setSelectedCountry}
               targetLanguage={targetLanguage}
+              pinnedLanguages={pinnedLanguages}
               onLanguageChange={setTargetLanguage}
+              onOpenLanguagesTab={() => setActiveTab('languages')}
               dualLanguage={dualLanguage}
-              onToggleDualLanguage={() => setDualLanguage((prev) => !prev)}
+              onToggleDualLanguage={toggleDualLanguage}
               feedMode={feedMode}
               onFeedModeChange={handleFeedModeChange}
             />
@@ -193,7 +178,7 @@ export default function App() {
                 <div
                   key={feedAnimationKey}
                   data-testid="article-grid"
-                  className="animate-settle grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5"
+                  className={`animate-settle grid grid-cols-1 md:grid-cols-2 ${gridGapClass}`}
                 >
                   {visibleArticles.map((article, index) => (
                     <ArticleCard
@@ -203,6 +188,8 @@ export default function App() {
                       dualLanguage={dualLanguage}
                       feedMode={feedMode}
                       isLead={index === 0}
+                      fontSize={fontSize}
+                      feedDensity={feedDensity}
                       onReadArticle={setReadingArticle}
                     />
                   ))}
@@ -223,9 +210,20 @@ export default function App() {
               )}
             </div>
           </>
-        ) : (
+        )}
+
+        {activeTab === 'languages' && (
+          <LanguagesView
+            sampleArticle={allArticles[0]}
+            onGoToFeed={() => setActiveTab('feed')}
+          />
+        )}
+
+        {activeTab === 'quantum' && (
           <QuantumPlaceholder onReturnToFeed={() => setActiveTab('feed')} />
         )}
+
+        {activeTab === 'settings' && <SettingsView />}
       </main>
 
       {/* Editorial colophon footer */}
@@ -255,10 +253,24 @@ export default function App() {
               </button>
               <button
                 type="button"
+                onClick={() => setActiveTab('languages')}
+                className="w-fit text-[#111315] transition-colors hover:text-[#2563EB] dark:text-[#D1D5DB] dark:hover:text-[#60A5FA]"
+              >
+                Languages
+              </button>
+              <button
+                type="button"
                 onClick={() => setActiveTab('quantum')}
                 className="w-fit text-[#111315] transition-colors hover:text-[#2563EB] dark:text-[#D1D5DB] dark:hover:text-[#60A5FA]"
               >
                 Quantum Engine
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                className="w-fit text-[#111315] transition-colors hover:text-[#2563EB] dark:text-[#D1D5DB] dark:hover:text-[#60A5FA]"
+              >
+                Settings
               </button>
             </div>
 
@@ -281,10 +293,12 @@ export default function App() {
         </div>
       </footer>
 
-      <ArticleReader
+      <ArticleDrawer
         article={readingArticle}
         targetLanguage={targetLanguage}
+        onLanguageChange={setTargetLanguage}
         feedMode={feedMode}
+        fontSize={fontSize}
         onClose={() => setReadingArticle(null)}
       />
     </div>

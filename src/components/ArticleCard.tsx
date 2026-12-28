@@ -1,5 +1,11 @@
 import { ArrowRight } from 'lucide-react';
-import type { Article, FeedMode, TargetLanguage } from '../types/news';
+import type {
+  Article,
+  FeedDensityMode,
+  FeedMode,
+  FontSizeMode,
+  TargetLanguage,
+} from '../types/news';
 import {
   formatLanguagePair,
   formatQaoaScore,
@@ -12,6 +18,8 @@ interface ArticleCardProps {
   dualLanguage: boolean;
   feedMode: FeedMode;
   isLead?: boolean;
+  fontSize?: FontSizeMode;
+  feedDensity?: FeedDensityMode;
   onReadArticle: (article: Article) => void;
 }
 
@@ -21,8 +29,56 @@ export function ArticleCard({
   dualLanguage,
   feedMode,
   isLead = false,
+  fontSize = 'standard',
+  feedDensity = 'comfortable',
   onReadArticle,
 }: ArticleCardProps) {
+  const isCompactDensity = feedDensity === 'compact';
+
+  const leadHeadlineSize =
+    fontSize === 'compact'
+      ? 'text-[1.6rem] sm:text-[1.9rem] lg:text-[2.05rem]'
+      : fontSize === 'large'
+        ? 'text-[2.05rem] sm:text-[2.5rem] lg:text-[2.75rem]'
+        : 'text-[1.85rem] sm:text-[2.25rem] lg:text-[2.45rem]';
+
+  const cardHeadlineSize =
+    fontSize === 'compact'
+      ? 'text-[1.28rem] sm:text-[1.4rem]'
+      : fontSize === 'large'
+        ? 'text-[1.62rem] sm:text-[1.8rem]'
+        : 'text-[1.45rem] sm:text-[1.6rem]';
+
+  const leadSummarySize =
+    fontSize === 'compact'
+      ? 'text-[13.5px]'
+      : fontSize === 'large'
+        ? 'text-[16.5px]'
+        : 'text-[15px]';
+
+  const cardSummarySize =
+    fontSize === 'compact'
+      ? 'text-[13px]'
+      : fontSize === 'large'
+        ? 'text-[15.5px]'
+        : 'text-[14px]';
+
+  const dualTextSize =
+    fontSize === 'compact'
+      ? isLead
+        ? 'text-[13px]'
+        : 'text-[12px]'
+      : fontSize === 'large'
+        ? isLead
+          ? 'text-[15.5px]'
+          : 'text-[14.5px]'
+        : isLead
+          ? 'text-[14px]'
+          : 'text-[13px]';
+
+  const leadPadding = isCompactDensity ? 'p-4 sm:p-5' : 'p-6 sm:p-8';
+  const cardPadding = isCompactDensity ? 'p-4' : 'p-6';
+  const footerMargin = isCompactDensity ? 'mt-3.5 pt-2.5' : 'mt-5 pt-3.5';
   const translation = resolveArticleTranslation(article, targetLanguage);
   const languagePair = formatLanguagePair(
     article.originalLanguageCode,
@@ -42,7 +98,9 @@ export function ArticleCard({
         : 'leading-[1.15]';
 
   const metaHeader = (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <div
+      className={`${isCompactDensity ? 'mb-2.5' : 'mb-4'} flex flex-wrap items-center justify-between gap-2`}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-[11px] font-medium uppercase tracking-[0.04em] text-[#111315] dark:text-[#E5E7EB]">
           {article.countryCode} · {article.outlet}
@@ -85,9 +143,7 @@ export function ArticleCard({
       <p
         dir={article.originalDirection}
         lang={article.originalLanguageCode.toLowerCase()}
-        className={`italic leading-snug text-[#5B6168] dark:text-[#A3AAB5] ${
-          isLead ? 'text-[14px]' : 'text-[13px]'
-        } ${article.originalDirection === 'rtl' ? 'not-italic font-normal' : ''}`}
+        className={`italic leading-snug text-[#5B6168] dark:text-[#A3AAB5] ${dualTextSize} ${article.originalDirection === 'rtl' ? 'not-italic font-normal' : ''}`}
       >
         {article.originalHeadline}
       </p>
@@ -95,7 +151,9 @@ export function ArticleCard({
   );
 
   const cardFooter = (
-    <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#E6E4DF]/80 pt-3.5 dark:border-[#232832]">
+    <div
+      className={`${footerMargin} flex items-center justify-between gap-3 border-t border-[#E6E4DF]/80 dark:border-[#232832]`}
+    >
       <div className="flex items-center gap-2.5 font-mono text-[10.5px] tabular-nums text-[#5B6168] dark:text-[#8A929E]">
         <time dateTime={article.publishedAt}>{article.timestamp}</time>
         <span aria-hidden="true" className="text-[#CFCBC2] dark:text-[#343B49]">
@@ -121,13 +179,20 @@ export function ArticleCard({
     </div>
   );
 
+  const handleCardClick = (event: React.MouseEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement;
+    if (target.closest('button, a')) return;
+    onReadArticle(article);
+  };
+
   if (isLead) {
     return (
       <article
         data-testid="article-card"
         data-country={article.countryCode}
         data-lead="true"
-        className={`group md:col-span-2 rounded-[4px] border bg-white p-6 transition-all duration-150 hover:shadow-[0_6px_22px_-12px_rgba(17,19,21,0.14)] sm:p-8 dark:bg-[#14171D] dark:hover:shadow-[0_10px_28px_-12px_rgba(0,0,0,0.65)] ${
+        onClick={handleCardClick}
+        className={`group cursor-pointer md:col-span-2 rounded-[4px] border bg-white ${leadPadding} transition-all duration-150 hover:shadow-[0_6px_22px_-12px_rgba(17,19,21,0.14)] dark:bg-[#14171D] dark:hover:shadow-[0_10px_28px_-12px_rgba(0,0,0,0.65)] ${
           feedMode === 'qaoa'
             ? 'border-[#2563EB]/25 hover:border-[#2563EB]/50 dark:border-[#2563EB]/35 dark:hover:border-[#2563EB]/60'
             : 'border-[#E6E4DF] hover:border-[#CFCBC2] dark:border-[#232832] dark:hover:border-[#343B49]'
@@ -141,7 +206,7 @@ export function ArticleCard({
 
               <h2
                 dir={translation.direction}
-                className={`font-serif font-medium text-[1.85rem] sm:text-[2.25rem] lg:text-[2.45rem] tracking-[-0.02em] text-[#111315] dark:text-[#F3F4F6] ${headlineLeading}`}
+                className={`font-serif font-medium ${leadHeadlineSize} tracking-[-0.02em] text-[#111315] dark:text-[#F3F4F6] ${headlineLeading}`}
               >
                 <button
                   type="button"
@@ -162,7 +227,7 @@ export function ArticleCard({
 
               <p
                 dir={translation.direction}
-                className="mt-4 line-clamp-2 text-[15px] leading-relaxed text-[#5B6168] dark:text-[#A3AAB5]"
+                className={`${isCompactDensity ? 'mt-2.5' : 'mt-4'} line-clamp-2 ${leadSummarySize} leading-relaxed text-[#5B6168] dark:text-[#A3AAB5]`}
               >
                 {translation.summary}
               </p>
@@ -220,7 +285,8 @@ export function ArticleCard({
       data-testid="article-card"
       data-country={article.countryCode}
       data-lead="false"
-      className={`group flex h-full flex-col justify-between rounded-[4px] border bg-white p-6 transition-all duration-150 hover:shadow-[0_6px_20px_-10px_rgba(17,19,21,0.14)] dark:bg-[#14171D] dark:hover:shadow-[0_10px_26px_-12px_rgba(0,0,0,0.65)] ${
+      onClick={handleCardClick}
+      className={`group cursor-pointer flex h-full flex-col justify-between rounded-[4px] border bg-white ${cardPadding} transition-all duration-150 hover:shadow-[0_6px_20px_-10px_rgba(17,19,21,0.14)] dark:bg-[#14171D] dark:hover:shadow-[0_10px_26px_-12px_rgba(0,0,0,0.65)] ${
         feedMode === 'qaoa'
           ? 'border-[#2563EB]/25 hover:border-[#2563EB]/50 dark:border-[#2563EB]/35 dark:hover:border-[#2563EB]/60'
           : 'border-[#E6E4DF] hover:border-[#CFCBC2] dark:border-[#232832] dark:hover:border-[#343B49]'
@@ -231,7 +297,7 @@ export function ArticleCard({
 
         <h2
           dir={translation.direction}
-          className={`font-serif font-medium text-[1.45rem] sm:text-[1.6rem] tracking-[-0.015em] text-[#111315] dark:text-[#F3F4F6] ${headlineLeading}`}
+          className={`font-serif font-medium ${cardHeadlineSize} tracking-[-0.015em] text-[#111315] dark:text-[#F3F4F6] ${headlineLeading}`}
         >
           <button
             type="button"
@@ -252,7 +318,7 @@ export function ArticleCard({
 
         <p
           dir={translation.direction}
-          className="mt-3.5 line-clamp-2 text-[14px] leading-relaxed text-[#5B6168] dark:text-[#A3AAB5]"
+          className={`${isCompactDensity ? 'mt-2.5' : 'mt-3.5'} line-clamp-2 ${cardSummarySize} leading-relaxed text-[#5B6168] dark:text-[#A3AAB5]`}
         >
           {translation.summary}
         </p>

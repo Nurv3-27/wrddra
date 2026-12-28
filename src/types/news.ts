@@ -14,17 +14,52 @@ export type TargetLanguage =
   | 'Spanish'
   | 'Arabic'
   | 'French'
-  | 'Japanese';
+  | 'Japanese'
+  | 'German';
 
 export type FeedMode = 'standard' | 'qaoa';
 
-export type NavTab = 'feed' | 'quantum';
+export type NavTab = 'feed' | 'languages' | 'quantum' | 'settings';
 
 export type ThemeMode = 'light' | 'dark';
+
+export type FontSizeMode = 'compact' | 'standard' | 'large';
+
+export type FeedDensityMode = 'comfortable' | 'compact';
+
+export type TimeFormatMode = '12h' | '24h';
+
+export type AutoRefreshInterval = 'manual' | '5m' | '15m' | '30m';
+
+export interface UserPreferences {
+  theme: ThemeMode;
+  targetLanguage: TargetLanguage;
+  pinnedLanguages: TargetLanguage[];
+  dualLanguage: boolean;
+  fontSize: FontSizeMode;
+  feedDensity: FeedDensityMode;
+  timeFormat: TimeFormatMode;
+  showSessionTimer: boolean;
+  defaultFeedMode: FeedMode;
+  autoRefreshInterval: AutoRefreshInterval;
+}
 
 export interface TranslatedContent {
   headline: string;
   summary: string;
+  body: string[];
+  takeaways?: string[];
+}
+
+export interface QaoaSignal {
+  /** Estimated topical relevance score (0–1) */
+  relevance: number;
+  /** Cross-country / topic novelty score (0–1) */
+  novelty: number;
+  /** QUBO pairwise duplicate penalty applied (0 to -1) */
+  redundancyPenalty: number;
+  /** Short rationale explaining why the optimizer surfaced or retained this dispatch */
+  rationale: string;
 }
 
 export interface Article {
@@ -37,18 +72,26 @@ export interface Article {
   publishedAt: string;
   /** Relative display label for chronological sorting and card metadata */
   timestamp: string;
+  /** Source outlet URL placeholder */
+  sourceUrl: string;
   /** Native-language original headline as published by the outlet */
   originalHeadline: string;
+  /** Native-language 3-paragraph original body text */
+  originalBody: string[];
   originalLanguageCode: string;
   originalDirection: 'ltr' | 'rtl';
   /** Complete mock translations for core languages; others fall back cleanly */
   translations: Partial<Record<TargetLanguage, TranslatedContent>> & {
     English: TranslatedContent;
   };
+  /** 2–3 concise editorial takeaways (fallback to English if language lacks authored copy) */
+  takeaways: string[];
   /** Mock QUBO marginal diversity contribution score (0–1 scale) */
   diversityContribution: number;
   /** Mock relevance rank used as tie-breaker inside QAOA preview */
   qaoaRank: number;
+  /** Compact QAOA solver signal shown inside the reader drawer */
+  qaoaSignal: QaoaSignal;
   /** Concise regional/global key points displayed inside the lead story context panel */
   crossBorderContext: string[];
 }
@@ -68,7 +111,11 @@ export interface LanguageOption {
 export interface ResolvedTranslation {
   headline: string;
   summary: string;
+  body: string[];
+  takeaways: string[];
   isFallback: boolean;
   fallbackLabel?: string;
   direction: 'ltr' | 'rtl';
 }
+
+export type DrawerViewMode = 'side-by-side' | 'translated';

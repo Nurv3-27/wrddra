@@ -78,4 +78,29 @@ test('formatLanguagePair outputs uppercase source to target code', () => {
   assert.equal(formatLanguagePair('ja', 'Telugu'), 'JA → TE');
   assert.equal(formatLanguagePair('AR', 'Spanish'), 'AR → ES');
   assert.equal(formatLanguagePair('en', 'English'), 'EN → EN');
+  assert.equal(formatLanguagePair('ja', 'German'), 'JA → DE');
+});
+
+test('resolveArticleTranslation returns authored German copy on the lead article', () => {
+  const german = resolveArticleTranslation(MOCK_ARTICLES[0], 'German');
+  assert.equal(german.isFallback, false);
+  assert.equal(german.direction, 'ltr');
+  assert.equal(german.body.length, 3);
+});
+
+test('every article ships 3-paragraph bilingual bodies, takeaways, sourceUrl, and qaoaSignal', () => {
+  for (const article of MOCK_ARTICLES) {
+    assert.equal(article.originalBody.length, 3);
+    assert.ok(article.sourceUrl.startsWith('https://'));
+    assert.ok(article.takeaways.length >= 2);
+    assert.ok(article.qaoaSignal.relevance > 0 && article.qaoaSignal.novelty > 0);
+    for (const lang of ['English', 'Telugu', 'Spanish'] as const) {
+      const resolved = resolveArticleTranslation(article, lang);
+      assert.equal(resolved.body.length, 3);
+      assert.ok(resolved.takeaways.length >= 2);
+    }
+    const fallback = resolveArticleTranslation(article, 'Japanese');
+    assert.equal(fallback.isFallback, true);
+    assert.equal(fallback.body.length, 3);
+  }
 });
