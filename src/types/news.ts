@@ -149,6 +149,8 @@ export interface BackendHealthResponse {
   status: BackendConnectionStatus;
   backendUrl: string;
   database?: string;
+  articleCount?: number;
+  lastSyncedAt?: string;
   message: string;
   checkedAt: string;
 }
@@ -165,6 +167,7 @@ export interface FeedQueryParams {
   country: CountryChannel;
   lang: TargetLanguage;
   mode: FeedMode;
+  q?: string;
 }
 
 export interface FeedFetchResult {

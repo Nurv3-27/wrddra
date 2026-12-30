@@ -196,6 +196,7 @@ export async function checkHealth(
     return {
       status: 'mock',
       backendUrl: '',
+      articleCount: getArticles().length,
       message: 'No backend URL configured — serving local mock dispatches.',
       checkedAt,
     };
@@ -217,9 +218,28 @@ export async function checkHealth(
     }
 
     let database = 'SQLite';
+    let articleCount: number | undefined;
+    let lastSyncedAt: string | undefined;
     try {
-      const data = (await res.json()) as { database?: string };
+      const data = (await res.json()) as {
+        database?: string;
+        articleCount?: number;
+        article_count?: number;
+        count?: number;
+        lastSyncedAt?: string;
+        last_synced_at?: string;
+        lastSynced?: string;
+      };
       if (data?.database) database = data.database;
+      const rawCount = data?.articleCount ?? data?.article_count ?? data?.count;
+      if (typeof rawCount === 'number' && Number.isFinite(rawCount)) {
+        articleCount = rawCount;
+      }
+      const rawSynced =
+        data?.lastSyncedAt ?? data?.last_synced_at ?? data?.lastSynced;
+      if (typeof rawSynced === 'string' && rawSynced.trim()) {
+        lastSyncedAt = rawSynced.trim();
+      }
     } catch {
       // Allow empty 200 health bodies
     }
@@ -228,6 +248,8 @@ export async function checkHealth(
       status: 'connected',
       backendUrl,
       database,
+      articleCount,
+      lastSyncedAt,
       message: `Connected to FastAPI + ${database}.`,
       checkedAt,
     };
@@ -242,6 +264,41 @@ export async function checkHealth(
 }
 
 /**
+ * Serializes feed query parameters (country, lang, mode, and optional search q)
+ * for GET /api/feed requests.
+ */
+export function buildFeedQueryString(params: FeedQueryParams): string {
+  const query = new URLSearchParams({
+    country: params.country,
+    lang: params.lang,
+    mode: params.mode,
+  });
+  const trimmedQ = params.q?.trim();
+  if (trimmedQ) {
+    query.set('q', trimmedQ);
+  }
+  return query.toString();
+}
+
+function filterArticlesByQuery(articles: Article[], q?: string): Article[] {
+  const needle = q?.trim().toLowerCase();
+  if (!needle) return articles;
+  return articles.filter((article) => {
+    const haystack = [
+      article.outlet,
+      article.countryName,
+      article.category,
+      article.originalHeadline,
+      article.translations.English.headline,
+      article.translations.English.summary,
+    ]
+      .join(' ')
+      .toLowerCase();
+    return haystack.includes(needle);
+  });
+}
+
+/**
  * Fetches translated feed items from GET /api/feed with automatic fallback
  * to local mockArticles.ts and zero console errors.
  */
@@ -251,24 +308,23 @@ export async function fetchFeed(
 ): Promise<FeedFetchResult> {
   const backendUrl = getConfiguredApiUrl(overrideUrl);
   const fetchedAt = new Date().toISOString();
-  const mockFallback = (reason?: string): FeedFetchResult => ({
-    articles: selectFeedArticles(getArticles(), params.country, params.mode),
-    source: 'mock',
-    fallbackReason: reason,
-    fetchedAt,
-  });
+  const mockFallback = (reason?: string): FeedFetchResult => {
+    const base = selectFeedArticles(getArticles(), params.country, params.mode);
+    return {
+      articles: filterArticlesByQuery(base, params.q),
+      source: 'mock',
+      fallbackReason: reason,
+      fetchedAt,
+    };
+  };
 
   if (!backendUrl) {
     return mockFallback('No backend URL configured');
   }
 
   try {
-    const query = new URLSearchParams({
-      country: params.country,
-      lang: params.lang,
-      mode: params.mode,
-    });
-    const res = await fetchWithTimeout(`${backendUrl}/api/feed?${query.toString()}`, {
+    const qs = buildFeedQueryString(params);
+    const res = await fetchWithTimeout(`${backendUrl}/api/feed?${qs}`, {
       method: 'GET',
       headers: { Accept: 'application/json' },
     });

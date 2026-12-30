@@ -24,6 +24,8 @@ interface SettingsViewProps {
   isCheckingHealth: boolean;
   isSyncing: boolean;
   lastSyncMessage: string | null;
+  mockArticleCount: number;
+  lastSyncedAt: string | null;
   onSaveApiUrl: (url: string) => void;
   onTestConnection: (urlOverride?: string) => void;
   onTriggerSync: () => void;
@@ -108,6 +110,8 @@ export function SettingsView({
   isCheckingHealth,
   isSyncing,
   lastSyncMessage,
+  mockArticleCount,
+  lastSyncedAt,
   onSaveApiUrl,
   onTestConnection,
   onTriggerSync,
@@ -416,16 +420,17 @@ export function SettingsView({
                     onChange={(e) => setUrlDraft(e.target.value)}
                     placeholder="http://localhost:8000"
                     spellCheck={false}
-                    className="h-9 flex-1 rounded-[4px] border border-[#DCD9D0] bg-[#FAF9F6] px-3 font-mono text-[12px] text-[#111315] placeholder:text-[#6B7280] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 dark:border-[#2A303C] dark:bg-[#0C0E12] dark:text-[#F3F4F6] dark:placeholder:text-[#6B7280]"
+                    className="h-9 w-full sm:flex-1 rounded-[4px] border border-[#DCD9D0] bg-[#FAF9F6] px-3 font-mono text-[12px] text-[#111315] placeholder:text-[#6B7280] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 dark:border-[#2A303C] dark:bg-[#0C0E12] dark:text-[#F3F4F6] dark:placeholder:text-[#6B7280]"
                   />
 
                   <div className="flex items-center gap-2">
                     <button
                       type="submit"
+                      data-testid="test-connection-btn"
                       disabled={isCheckingHealth}
                       className="inline-flex h-9 items-center justify-center rounded-[4px] border border-[#2563EB] bg-[#2563EB] px-3.5 text-[12px] font-medium text-white whitespace-nowrap transition-colors hover:bg-[#1D4ED8] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
                     >
-                      {isCheckingHealth ? 'Checking...' : 'Save & Test'}
+                      {isCheckingHealth ? 'Checking...' : 'Test Connection'}
                     </button>
 
                     {urlDraft && (
@@ -448,6 +453,55 @@ export function SettingsView({
                   {backendHealth.message}
                 </p>
               </form>
+
+              {/* SQLite article count & last-synced readout */}
+              <div
+                data-testid="sqlite-readout"
+                className="grid grid-cols-1 gap-3 py-3.5 sm:grid-cols-3"
+              >
+                <div className="rounded-[3px] border border-[#E6E4DF] bg-[#FAF9F6] px-3 py-2 dark:border-[#232832] dark:bg-[#0C0E12]">
+                  <p className="font-mono text-[9.5px] font-medium uppercase tracking-[0.06em] text-[#4B525A] dark:text-[#9CA3AF]">
+                    SQLite Articles
+                  </p>
+                  <p className="mt-0.5 font-mono text-[13px] font-semibold tabular-nums text-[#111315] dark:text-[#F3F4F6]">
+                    {isConnected
+                      ? backendHealth.articleCount !== undefined
+                        ? backendHealth.articleCount
+                        : 'Live'
+                      : `${mockArticleCount} (mock)`}
+                  </p>
+                </div>
+
+                <div className="rounded-[3px] border border-[#E6E4DF] bg-[#FAF9F6] px-3 py-2 dark:border-[#232832] dark:bg-[#0C0E12]">
+                  <p className="font-mono text-[9.5px] font-medium uppercase tracking-[0.06em] text-[#4B525A] dark:text-[#9CA3AF]">
+                    Last Synced
+                  </p>
+                  <p className="mt-0.5 font-mono text-[13px] font-medium tabular-nums text-[#111315] dark:text-[#F3F4F6]">
+                    {(() => {
+                      const raw = lastSyncedAt ?? backendHealth.lastSyncedAt;
+                      if (!raw) return 'Not synced';
+                      const parsed = Date.parse(raw);
+                      if (Number.isNaN(parsed)) return raw;
+                      return new Date(parsed).toLocaleTimeString('en-US', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                      });
+                    })()}
+                  </p>
+                </div>
+
+                <div className="rounded-[3px] border border-[#E6E4DF] bg-[#FAF9F6] px-3 py-2 dark:border-[#232832] dark:bg-[#0C0E12]">
+                  <p className="font-mono text-[9.5px] font-medium uppercase tracking-[0.06em] text-[#4B525A] dark:text-[#9CA3AF]">
+                    Active Source
+                  </p>
+                  <p className="mt-0.5 font-mono text-[13px] font-medium text-[#111315] dark:text-[#F3F4F6]">
+                    {isConnected
+                      ? `FastAPI + ${backendHealth.database ?? 'SQLite'}`
+                      : 'Local Mock'}
+                  </p>
+                </div>
+              </div>
 
               <SettingRow
                 title="Seed & Sync Wire Feed"

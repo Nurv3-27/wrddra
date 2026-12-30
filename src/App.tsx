@@ -69,6 +69,7 @@ export default function App() {
   const [isCheckingHealth, setIsCheckingHealth] = useState<boolean>(false);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [lastSyncMessage, setLastSyncMessage] = useState<string | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [isFeedLoading, setIsFeedLoading] = useState<boolean>(false);
   const [visibleArticles, setVisibleArticles] = useState<Article[]>(() =>
     selectFeedArticles(mockCatalog, 'ALL', defaultFeedMode)
@@ -79,6 +80,9 @@ export default function App() {
     setIsCheckingHealth(true);
     const result = await checkHealth(overrideUrl);
     setBackendHealth(result);
+    if (result.lastSyncedAt) {
+      setLastSyncedAt(result.lastSyncedAt);
+    }
     setIsCheckingHealth(false);
     return result;
   }, []);
@@ -130,6 +134,7 @@ export default function App() {
     const syncRes = await triggerSync(apiUrl);
     setLastSyncMessage(syncRes.message);
     if (syncRes.ok) {
+      setLastSyncedAt(syncRes.timestamp);
       await runHealthCheck(apiUrl);
     }
     const feedRes = await fetchFeed(
@@ -342,6 +347,8 @@ export default function App() {
             isCheckingHealth={isCheckingHealth}
             isSyncing={isSyncing}
             lastSyncMessage={lastSyncMessage}
+            mockArticleCount={mockCatalog.length}
+            lastSyncedAt={lastSyncedAt}
             onSaveApiUrl={handleSaveApiUrl}
             onTestConnection={runHealthCheck}
             onTriggerSync={handleTriggerSync}
