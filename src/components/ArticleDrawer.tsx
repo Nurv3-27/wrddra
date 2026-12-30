@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUpRight, Pause, Play, Square, X } from 'lucide-react';
 import { LANGUAGE_OPTIONS } from '../data/mockArticles';
 import type {
   Article,
@@ -13,6 +13,17 @@ import {
   formatQaoaScore,
   resolveArticleTranslation,
 } from '../utils/feed';
+import {
+  PLAYBACK_RATES,
+  buildReadAloudText,
+  findBestVoiceForLocale,
+  formatPlaybackRate,
+  getSpeechLocale,
+  getSpeechStatusLabel,
+  isSpeechSynthesisSupported,
+  type PlaybackRate,
+  type SpeechPlaybackState,
+} from '../utils/speech';
 import { Dropdown } from './Dropdown';
 
 interface ArticleDrawerProps {
@@ -33,6 +44,24 @@ export function ArticleDrawer({
   onClose,
 }: ArticleDrawerProps) {
   const [viewMode, setViewMode] = useState<DrawerViewMode>('side-by-side');
+  const [speechSupported] = useState<boolean>(() =>
+    isSpeechSynthesisSupported()
+  );
+  const [speechState, setSpeechState] = useState<SpeechPlaybackState>('idle');
+  const [playbackRate, setPlaybackRate] = useState<PlaybackRate>(1);
+  const utteranceIdRef = useRef(0);
+
+  const cancelSpeech = useCallback(() => {
+    utteranceIdRef.current += 1;
+    if (isSpeechSynthesisSupported()) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore browser speech synthesis cancellation quirks silently
+      }
+    }
+    setSpeechState('idle');
+  }, []);
 
   const sbsOrigHeadlineClass =
     fontSize === 'compact'
@@ -110,9 +139,123 @@ export function ArticleDrawer({
     };
   }, [article, onClose]);
 
+  const articleId = article?.id ?? null;
+
+  // Cancel active speech whenever the drawer closes, article changes, or language switches
+  useEffect(() => {
+    cancelSpeech();
+    return () => {
+      cancelSpeech();
+    };
+  }, [articleId, targetLanguage, cancelSpeech]);
+
+  const startSpeaking = useCallback(
+    (rate: PlaybackRate) => {
+      if (!article || !isSpeechSynthesisSupported()) return;
+      const activeTranslation = resolveArticleTranslation(
+        article,
+        targetLanguage
+      );
+      const locale = getSpeechLocale(targetLanguage);
+      const text = buildReadAloudText(
+        activeTranslation.headline,
+        activeTranslation.body
+      );
+      if (!text) return;
+
+      const synth = window.speechSynthesis;
+      const nextId = utteranceIdRef.current + 1;
+      utteranceIdRef.current = nextId;
+
+      try {
+        synth.cancel();
+        const utterance = new window.SpeechSynthesisUtterance(text);
+        utterance.lang = locale;
+        utterance.rate = rate;
+
+        const voices =
+          typeof synth.getVoices === 'function' ? synth.getVoices() : [];
+        const matchedVoice = findBestVoiceForLocale(voices, locale);
+        if (matchedVoice) {
+          try {
+            utterance.voice = matchedVoice;
+          } catch {
+            // Fall back gracefully to utterance.lang when browser rejects voice object
+          }
+        }
+
+        utterance.onend = () => {
+          if (utteranceIdRef.current === nextId) {
+            setSpeechState('idle');
+          }
+        };
+        utterance.onerror = () => {
+          if (utteranceIdRef.current === nextId) {
+            setSpeechState('idle');
+          }
+        };
+        utterance.onpause = () => {
+          if (utteranceIdRef.current === nextId) {
+            setSpeechState('paused');
+          }
+        };
+        utterance.onresume = () => {
+          if (utteranceIdRef.current === nextId) {
+            setSpeechState('playing');
+          }
+        };
+
+        setSpeechState('playing');
+        synth.speak(utterance);
+      } catch {
+        setSpeechState('idle');
+      }
+    },
+    [article, targetLanguage]
+  );
+
+  const handlePlayPause = useCallback(() => {
+    if (!speechSupported) return;
+    if (speechState === 'playing') {
+      try {
+        window.speechSynthesis.pause();
+        setSpeechState('paused');
+      } catch {
+        cancelSpeech();
+      }
+      return;
+    }
+    if (speechState === 'paused') {
+      try {
+        window.speechSynthesis.resume();
+        setSpeechState('playing');
+      } catch {
+        startSpeaking(playbackRate);
+      }
+      return;
+    }
+    startSpeaking(playbackRate);
+  }, [speechSupported, speechState, playbackRate, cancelSpeech, startSpeaking]);
+
+  const handleRateChange = useCallback(
+    (nextRate: PlaybackRate) => {
+      setPlaybackRate(nextRate);
+      if (speechState === 'playing') {
+        startSpeaking(nextRate);
+      }
+    },
+    [speechState, startSpeaking]
+  );
+
   if (!article) return null;
 
   const translation = resolveArticleTranslation(article, targetLanguage);
+  const speechLocale = getSpeechLocale(targetLanguage);
+  const speechStatusLabel = getSpeechStatusLabel(
+    speechState,
+    playbackRate,
+    speechLocale
+  );
   const languagePair = formatLanguagePair(
     article.originalLanguageCode,
     targetLanguage
@@ -227,6 +370,109 @@ export function ArticleDrawer({
             </div>
           </div>
         </header>
+
+        {/* Compact Audio Read-Aloud Control Strip */}
+        {speechSupported && (
+          <div
+            role="region"
+            aria-label="Audio read-aloud controls"
+            data-testid="audio-read-aloud-bar"
+            className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-[#E6E4DF] bg-[#FAF9F6] px-4 py-2 sm:px-6 dark:border-[#232832] dark:bg-[#0C0E12]"
+          >
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handlePlayPause}
+                data-testid="audio-play-pause"
+                aria-label={
+                  speechState === 'playing'
+                    ? 'Pause read-aloud'
+                    : speechState === 'paused'
+                      ? 'Resume read-aloud'
+                      : `Listen to article in ${targetLanguage}`
+                }
+                className={`inline-flex h-7 items-center gap-1.5 rounded-[4px] border px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
+                  speechState === 'playing'
+                    ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                    : 'border-[#DCD9D0] bg-white text-[#111315] hover:border-[#2563EB] hover:text-[#2563EB] dark:border-[#2A303C] dark:bg-[#14171D] dark:text-[#F3F4F6] dark:hover:border-[#3B82F6] dark:hover:text-[#60A5FA]'
+                }`}
+              >
+                {speechState === 'playing' ? (
+                  <>
+                    <Pause aria-hidden="true" className="h-3 w-3 fill-current" />
+                    <span>Pause</span>
+                  </>
+                ) : (
+                  <>
+                    <Play aria-hidden="true" className="h-3 w-3 fill-current" />
+                    <span>{speechState === 'paused' ? 'Resume' : 'Listen'}</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={cancelSpeech}
+                disabled={speechState === 'idle'}
+                data-testid="audio-stop"
+                aria-label="Stop read-aloud"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-[#DCD9D0] bg-white text-[#4B525A] transition-colors hover:border-[#CFCBC2] hover:text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#2A303C] dark:bg-[#14171D] dark:text-[#9CA3AF] dark:hover:border-[#343B49] dark:hover:text-[#F3F4F6]"
+              >
+                <Square aria-hidden="true" className="h-2.5 w-2.5 fill-current" />
+              </button>
+
+              <span
+                data-testid="audio-status"
+                aria-live="polite"
+                className={`ml-1 inline-flex items-center gap-1.5 font-mono text-[10px] font-medium tracking-[0.05em] tabular-nums ${
+                  speechState === 'playing'
+                    ? 'text-[#2563EB] dark:text-[#60A5FA]'
+                    : 'text-[#4B525A] dark:text-[#9CA3AF]'
+                }`}
+              >
+                {speechState === 'playing' && (
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#2563EB] motion-reduce:animate-none dark:bg-[#60A5FA]"
+                  />
+                )}
+                {speechState === 'paused' && (
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 rounded-full bg-[#8A929E] dark:bg-[#6B7280]"
+                  />
+                )}
+                <span>{speechStatusLabel}</span>
+              </span>
+            </div>
+
+            <div
+              role="group"
+              aria-label="Playback speed"
+              className="inline-flex items-center rounded-[4px] border border-[#DCD9D0] bg-white p-0.5 dark:border-[#2A303C] dark:bg-[#14171D]"
+            >
+              {PLAYBACK_RATES.map((rate) => {
+                const active = rate === playbackRate;
+                return (
+                  <button
+                    key={rate}
+                    type="button"
+                    aria-pressed={active}
+                    data-testid={`audio-rate-${formatPlaybackRate(rate)}`}
+                    onClick={() => handleRateChange(rate)}
+                    className={`rounded-[3px] px-2 py-0.5 font-mono text-[10.5px] font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
+                      active
+                        ? 'bg-[#2563EB]/[0.1] text-[#2563EB] dark:bg-[#2563EB]/25 dark:text-[#60A5FA]'
+                        : 'text-[#4B525A] hover:text-[#111315] dark:text-[#9CA3AF] dark:hover:text-[#F3F4F6]'
+                    }`}
+                  >
+                    {formatPlaybackRate(rate)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Scrollable Drawer Body */}
         <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-8">

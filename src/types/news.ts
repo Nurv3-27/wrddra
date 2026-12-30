@@ -19,7 +19,9 @@ export type TargetLanguage =
 
 export type FeedMode = 'standard' | 'qaoa';
 
-export type NavTab = 'feed' | 'languages' | 'quantum' | 'settings';
+export type NavTab = 'feed' | 'quantum' | 'settings';
+
+export type SettingsSubTab = 'general' | 'languages' | 'sync';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -119,3 +121,55 @@ export interface ResolvedTranslation {
 }
 
 export type DrawerViewMode = 'side-by-side' | 'translated';
+
+/**
+ * FastAPI backend camelCase JSON schema for persisted wire articles.
+ */
+export interface ApiArticle {
+  id: string;
+  url: string;
+  outlet: string;
+  country: string;
+  category: string;
+  originalLanguage: string;
+  targetLanguage: string;
+  originalTitle: string;
+  translatedTitle: string;
+  summary: string;
+  originalBody: string | string[];
+  translatedBody: string | string[];
+  publishedAt: string;
+  qaoaScore: number;
+  updatedAt: string;
+}
+
+export type BackendConnectionStatus = 'connected' | 'mock' | 'unreachable';
+
+export interface BackendHealthResponse {
+  status: BackendConnectionStatus;
+  backendUrl: string;
+  database?: string;
+  message: string;
+  checkedAt: string;
+}
+
+export interface SyncResponse {
+  ok: boolean;
+  source: 'api' | 'mock';
+  syncedCount?: number;
+  message: string;
+  timestamp: string;
+}
+
+export interface FeedQueryParams {
+  country: CountryChannel;
+  lang: TargetLanguage;
+  mode: FeedMode;
+}
+
+export interface FeedFetchResult {
+  articles: Article[];
+  source: 'api' | 'mock';
+  fallbackReason?: string;
+  fetchedAt: string;
+}

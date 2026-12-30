@@ -154,7 +154,7 @@ export function ArticleCard({
     <div
       className={`${footerMargin} flex items-center justify-between gap-3 border-t border-[#E6E4DF]/80 dark:border-[#232832]`}
     >
-      <div className="flex items-center gap-2.5 font-mono text-[10.5px] tabular-nums text-[#5B6168] dark:text-[#8A929E]">
+      <div className="flex items-center gap-2.5 font-mono text-[10.5px] tabular-nums text-[#4B525A] dark:text-[#9CA3AF]">
         <time dateTime={article.publishedAt}>{article.timestamp}</time>
         <span aria-hidden="true" className="text-[#CFCBC2] dark:text-[#343B49]">
           ·
@@ -192,10 +192,10 @@ export function ArticleCard({
         data-country={article.countryCode}
         data-lead="true"
         onClick={handleCardClick}
-        className={`group cursor-pointer md:col-span-2 rounded-[4px] border bg-white ${leadPadding} transition-all duration-150 hover:shadow-[0_6px_22px_-12px_rgba(17,19,21,0.14)] dark:bg-[#14171D] dark:hover:shadow-[0_10px_28px_-12px_rgba(0,0,0,0.65)] ${
+        className={`group cursor-pointer md:col-span-2 rounded-[4px] border border-t-2 bg-white ${leadPadding} transition-all duration-150 hover:shadow-[0_6px_22px_-12px_rgba(17,19,21,0.14)] dark:bg-[#14171D] dark:hover:shadow-[0_10px_28px_-12px_rgba(0,0,0,0.65)] ${
           feedMode === 'qaoa'
-            ? 'border-[#2563EB]/25 hover:border-[#2563EB]/50 dark:border-[#2563EB]/35 dark:hover:border-[#2563EB]/60'
-            : 'border-[#E6E4DF] hover:border-[#CFCBC2] dark:border-[#232832] dark:hover:border-[#343B49]'
+            ? 'border-[#DCD9D0] border-t-[#2563EB] dark:border-[#2A303C] dark:border-t-[#2563EB]'
+            : 'border-[#DCD9D0] border-t-[#111315] dark:border-[#2A303C] dark:border-t-[#E5E7EB]'
         }`}
       >
         <div className="grid grid-cols-1 gap-7 lg:grid-cols-[1.5fr_1fr] lg:gap-0">
@@ -246,7 +246,7 @@ export function ArticleCard({
                 <h3 className="font-mono text-[10.5px] font-medium uppercase tracking-[0.07em] text-[#111315] dark:text-[#E5E7EB]">
                   Cross-Border Context
                 </h3>
-                <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-[#5B6168] dark:text-[#8A929E]">
+                <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-[#4B525A] dark:text-[#9CA3AF]">
                   {article.countryName}
                 </span>
               </div>
@@ -266,7 +266,7 @@ export function ArticleCard({
               </ul>
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E6E4DF]/75 pt-3 font-mono text-[10px] uppercase tracking-[0.05em] text-[#5B6168] dark:border-[#232832] dark:text-[#8A929E]">
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E6E4DF]/75 pt-3 font-mono text-[10px] uppercase tracking-[0.05em] text-[#4B525A] dark:border-[#232832] dark:text-[#9CA3AF]">
               <span>Cluster · {article.topicCluster.replace(/-/g, ' ')}</span>
               {feedMode === 'qaoa' && (
                 <span className="text-[#2563EB] dark:text-[#60A5FA]">
